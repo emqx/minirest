@@ -42,6 +42,8 @@ all() ->
         t_json_utf8_invalid,
         t_json_utf8_chunked,
         t_update_log_meta_outside_request,
+        t_method_not_allowed,
+        t_options_method,
         t_crash_hides_request,
         t_crash_hides_reason_data,
         t_crash_trace_keeps_location,
@@ -69,6 +71,9 @@ init_per_testcase(t_route_path_in_auth, Config) ->
     ok = start_minirest(
         #{authorization => {?HANDLER_MODULE, authorize_path}}
     ),
+    Config;
+init_per_testcase(t_method_not_allowed, Config) ->
+    ok = start_minirest(#{log => {?MODULE, log_hook, #{test_pid => self()}}}),
     Config;
 init_per_testcase(t_crash_bad_header_in_authorize, Config) ->
     ok = start_minirest(#{authorization => {?HANDLER_MODULE, authorize_parse_header}}),
@@ -263,6 +268,40 @@ t_update_log_meta_outside_request(_Config) ->
     ?assertEqual(ok, minirest_handler:update_log_meta(#{source => <<"nobody">>})),
     ?assertEqual(undefined, erlang:get({minirest_handler, meta})).
 
+%% A request with a method that the path does not handle gets 405 and the
+%% `allow' header. This includes `OPTIONS' and a method that minirest does
+%% not know. The log hook gets the method as an atom.
+t_method_not_allowed(_Config) ->
+    lists:foreach(
+        fun({Method, MethodAtom}) ->
+            {ok, Status, Headers, Ref} =
+                hackney:request(Method, address() ++ "/lazy_body", [], <<>>, []),
+            _ = hackney:skip_body(Ref),
+            ?assertEqual({Method, 405}, {Method, Status}),
+            ?assertEqual({Method, <<"GET">>}, {Method, proplists:get_value(<<"allow">>, Headers)}),
+            receive
+                {log_hook, Meta} ->
+                    ?assertMatch(
+                        #{code := 405, method := MethodAtom, operation_id := <<"/lazy_body">>},
+                        Meta
+                    )
+            after 5000 ->
+                ct:fail({no_log_hook_call, Method})
+            end
+        end,
+        [{<<"POST">>, post}, {<<"OPTIONS">>, options}, {<<"PROPFIND">>, unknown}]
+    ).
+
+%% An API can declare the `options' method. It then handles an `OPTIONS'
+%% request, and the `allow' header names the method correctly.
+t_options_method(_Config) ->
+    URL = address() ++ "/options_method",
+    {ok, 200, _, Ref} = hackney:request(<<"OPTIONS">>, URL, [], <<>>, []),
+    ?assertEqual({ok, <<"OK">>}, hackney:body(Ref)),
+    {ok, 405, Headers, Ref2} = hackney:request(<<"GET">>, URL, [], <<>>, []),
+    _ = hackney:skip_body(Ref2),
+    ?assertEqual(<<"OPTIONS">>, proplists:get_value(<<"allow">>, Headers)).
+
 %% A handler crash with the request in the stacktrace arguments does not
 %% put the authorization header value into the response or the log.
 t_crash_hides_request(_Config) ->
@@ -451,6 +490,10 @@ add_log_capture() ->
 %% logger handler callback
 log(Event, #{config := #{pid := Pid}}) ->
     Pid ! {log_event, Event}.
+
+%% minirest log hook callback
+log_hook(#{test_pid := Pid} = Meta, _Req) ->
+    Pid ! {log_hook, Meta}.
 
 receive_crash_log() ->
     receive
