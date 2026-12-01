@@ -35,6 +35,7 @@
     handler_meta_in_auth/2,
     route_path_in_auth/2,
     post_large_body/2,
+    options_method/2,
     crash_function_clause/3,
     crash_badmatch/2,
     crash_deep_body/2,
@@ -53,6 +54,7 @@ api_spec() ->
             handler_meta_in_auth(),
             route_path_in_auth(),
             post_large_body(),
+            options_method(),
             crash_in_filter(),
             crash_function_clause(),
             crash_badmatch(),
@@ -161,6 +163,15 @@ post_large_body() ->
     },
     {"/post_large_body", MetaData, post_large_body}.
 
+options_method() ->
+    MetaData = #{
+        options => #{
+            description => "options method",
+            responses => text_plain_200_response()
+        }
+    },
+    {"/options_method", MetaData, options_method}.
+
 crash_in_filter() ->
     MetaData = #{
         get => #{
@@ -260,6 +271,9 @@ route_path_in_auth(get, #{auth_meta := #{route_path := RoutePath}}) ->
     {200, #{<<"content-type">> => <<"test/plain">>}, RoutePath}.
 
 post_large_body(post, #{body := _Body}) ->
+    {200, #{<<"content-type">> => <<"test/plain">>}, <<"OK">>}.
+
+options_method(options, _) ->
     {200, #{<<"content-type">> => <<"test/plain">>}, <<"OK">>}.
 
 %% No clause matches `get', so the call fails with `function_clause'
