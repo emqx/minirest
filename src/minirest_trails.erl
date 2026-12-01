@@ -213,7 +213,7 @@ binary_method(put) -> <<"PUT">>;
 binary_method(head) -> <<"HEAD">>;
 binary_method(delete) -> <<"DELETE">>;
 binary_method(patch) -> <<"PATCH">>;
-binary_method(options) -> <<"OPTION">>;
+binary_method(options) -> <<"OPTIONS">>;
 binary_method(connect) -> <<"CONNECT">>;
 binary_method(trace) -> <<"TRACE">>.
 
@@ -223,9 +223,12 @@ atom_method(<<"PUT">>) -> put;
 atom_method(<<"HEAD">>) -> head;
 atom_method(<<"DELETE">>) -> delete;
 atom_method(<<"PATCH">>) -> patch;
-atom_method(<<"OPTION">>) -> options;
+atom_method(<<"OPTIONS">>) -> options;
 atom_method(<<"CONNECT">>) -> connect;
-atom_method(<<"TRACE">>) -> trace.
+atom_method(<<"TRACE">>) -> trace;
+%% The client chooses the method, so it can be any token.
+%% Do not make a new atom from it.
+atom_method(_) -> unknown.
 
 assert_module_api_specs(ModuleApiSpec) ->
     case [E || E = {error, _} <- ModuleApiSpec] of

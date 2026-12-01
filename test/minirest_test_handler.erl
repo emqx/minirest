@@ -38,6 +38,7 @@
     set_cookie/2,
     set_cookies/2,
     echo_json/2,
+    options_method/2,
     crash_function_clause/3,
     crash_badmatch/2,
     crash_deep_body/2,
@@ -59,6 +60,7 @@ api_spec() ->
             set_cookie(),
             set_cookies(),
             echo_json(),
+            options_method(),
             crash_in_filter(),
             crash_function_clause(),
             crash_badmatch(),
@@ -194,6 +196,15 @@ echo_json() ->
     },
     {"/echo_json", MetaData, echo_json}.
 
+options_method() ->
+    MetaData = #{
+        options => #{
+            description => "options method",
+            responses => text_plain_200_response()
+        }
+    },
+    {"/options_method", MetaData, options_method}.
+
 crash_in_filter() ->
     MetaData = #{
         get => #{
@@ -312,6 +323,9 @@ set_cookies(get, _) ->
 
 echo_json(post, #{body := Body}) ->
     {200, #{}, Body}.
+
+options_method(options, _) ->
+    {200, #{<<"content-type">> => <<"test/plain">>}, <<"OK">>}.
 
 %% No clause matches `get', so the call fails with `function_clause'
 %% and the stacktrace carries the arguments, the request included.
