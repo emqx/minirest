@@ -25,7 +25,7 @@ all() ->
 groups() ->
     [{handler,  [sequence], [t_init]},
      {rest,     [sequence], [t_index, t_get, t_list]},
-     {rest_app, [sequence], [t_put, t_delete, t_auth]}].
+     {rest_app, [sequence], [t_put, t_delete, t_delete_params, t_auth]}].
 
 init_per_suite(_Config) ->
     [application:ensure_all_started(App) || App <- [inets, cowboy, minirest]].
@@ -87,6 +87,15 @@ t_put(_Config) ->
 
 t_delete(_Config) ->
     {ok, {{_, 500, _}, _Headers, _Body}} = json_request(delete, "http://127.0.0.1:8080/api/v2/books/1", [], [auth_header_("admin", "public")]).
+
+t_delete_params(_Config) ->
+    Url = "http://127.0.0.1:8080/api/v2/books/2?action=remove",
+    Headers = [auth_header_("admin", "public")],
+    {ok, {{_, 200, _}, _, Body}} = json_request(delete, Url, null, Headers),
+    ?assertEqual(#{<<"action">> => <<"remove">>}, jiffy:decode(Body, [return_maps])),
+    {ok, {{_, 200, _}, _, Both}} = json_request(delete, Url, #{id => 2}, Headers),
+    ?assertEqual(#{<<"action">> => <<"remove">>, <<"id">> => 2}, jiffy:decode(Both, [return_maps])),
+    {ok, {{_, 400, _}, _, _}} = json_request(delete, Url, 42, Headers).
 
 t_auth(_Config) ->
     {ok, {{_, 401, _}, _Headers, _Body}} = json_request(delete, "http://127.0.0.1:8080/api/v2/books/1",[], [auth_header_("admin1", "public")]).

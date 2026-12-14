@@ -59,5 +59,7 @@ put(#{id := Id}, Params) ->
             {error, Id}
     end.
 
+delete(#{id := 2}, Params) ->
+    {ok, maps:from_list(Params)};
 delete(#{id := _Id}, _Params) ->
     {error, "error_api"}.

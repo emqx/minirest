@@ -186,7 +186,12 @@ parse_params(Req) ->
                               json_decode(Body);
                      false -> []
                  end,
-    QueryParams ++ BodyParams.
+    case QueryParams of
+        [] -> BodyParams;
+        _ when BodyParams =:= null -> QueryParams;
+        _ when is_list(BodyParams) -> QueryParams ++ BodyParams;
+        _ -> error(invalid_body_params)
+    end.
 
 parse_var("atom", S) -> list_to_existing_atom(S);
 parse_var("int", S)  -> list_to_integer(S);
