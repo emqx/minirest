@@ -70,7 +70,7 @@ update_dispatch(Name, Options) ->
         schemas := Schemas,
         trials := Trails,
         error_codes := ErrorCodes
-    } = generate_dispatch(Options),
+    } = generate_dispatch(Options#{name => Name}),
     persistent_term:put(Name, NewDispatch),
     set_swagger_global_spec(Options),
     trails:store(Name, Trails),
