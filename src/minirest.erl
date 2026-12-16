@@ -19,6 +19,8 @@
     start/3,
     stop/1,
     update_dispatch/1,
+    update_dispatch/2,
+    cowboy_options/2,
     generate_dispatch/1,
     ref/1
 ]).
@@ -29,19 +31,20 @@ start(Name, Options) ->
     start(Name, ranch_opts(Options), maps:without([ranch_options], Options)).
 
 start(Name, RanchOptions, Options) ->
-    init_dispatch(Name, Options),
+    #{env := Env} = CowboyOptions = cowboy_options(Name, Options),
     Protocol = maps:get(protocol, Options, http),
+    start_listener(Protocol, Name, RanchOptions, CowboyOptions#{
+        env => Env#{options => Options#{name => Name}}
+    }).
+
+%% @doc Initialize the dispatch of `Name' and return the cowboy protocol
+%% options, for a caller that runs the listener itself. Such a caller
+%% keeps `Options' and calls update_dispatch/2 instead of
+%% update_dispatch/1.
+cowboy_options(Name, Options) ->
+    init_dispatch(Name, Options),
     ProtoOpts = maps:get(protocol_options, Options, #{}),
-    CowboyOptions = middlewares(
-        Options,
-        ProtoOpts#{
-            env => #{
-                dispatch => {persistent_term, Name},
-                options => Options#{name => Name}
-            }
-        }
-    ),
-    start_listener(Protocol, Name, RanchOptions, CowboyOptions).
+    middlewares(Options, ProtoOpts#{env => #{dispatch => {persistent_term, Name}}}).
 
 init_dispatch(Name, Options) ->
     case persistent_term:get(Name, undefined) of
@@ -56,6 +59,12 @@ update_dispatch(Name) ->
     [Name, _Transport, _SocketOpts, _Protocol, StartArgs] =
         ranch_server:get_listener_start_args(Name),
     #{env := #{options := Options}} = StartArgs,
+    ok = update_dispatch(Name, Options),
+    Protocol = #{env := Env} = ranch:get_protocol_options(Name),
+    ranch:set_protocol_options(Name, Protocol#{env => maps:remove(options, Env)}),
+    ok.
+
+update_dispatch(Name, Options) ->
     #{
         dispatch := NewDispatch,
         schemas := Schemas,
@@ -67,8 +76,6 @@ update_dispatch(Name) ->
     trails:store(Name, Trails),
     cowboy_swagger:add_definitions(Schemas),
     minirest_info_api:add_codes(ErrorCodes),
-    Protocol = #{env := Env} = ranch:get_protocol_options(Name),
-    ranch:set_protocol_options(Name, Protocol#{env => maps:remove(options, Env)}),
     ok.
 
 generate_dispatch(Options) ->
