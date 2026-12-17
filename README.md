@@ -138,6 +138,26 @@ when a test calls the callback directly.
 
 ## Now, Visit `http://localhost:8088/api-docs` and see what happened
 
+## Run the listener yourself
+
+To run the listener with your own options, or on another acceptor library,
+get the cowboy protocol options from `minirest:cowboy_options/2` and start the
+listener yourself. Keep the minirest options: `minirest:update_dispatch/2`
+needs them to install the REST routes, now and each time the modules change.
+Stop the listener yourself too: `minirest:stop/1` calls
+`cowboy:stop_listener/1`, which stops only a ranch listener.
+
+The routes of `ServerName` live as long as the node, not as long as the
+listener. `minirest:cowboy_options/2` keeps the routes that a listener of the
+same name installed before. Call `minirest:update_dispatch/2` before you start
+the listener, so that the first request gets the current routes.
+
+```erlang
+    CowboyOpts = minirest:cowboy_options(ServerName, Options),
+    ok = minirest:update_dispatch(ServerName, Options),
+    {ok, _} = cowboy:start_clear(ServerName, #{socket_opts => [{port, 8088}]}, CowboyOpts).
+```
+
 ## Example
 
 See detail by example/my_server
