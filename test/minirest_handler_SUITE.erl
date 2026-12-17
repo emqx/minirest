@@ -103,15 +103,16 @@ end_per_testcase(_Case, _Config) ->
 %%--------------------------------------------------------------------
 
 %% A caller that runs the listener itself gets the cowboy options from
-%% cowboy_options/2, and installs the REST routes with update_dispatch/2.
+%% cowboy_options/2, and installs the REST routes with update_dispatch/2
+%% before it starts the listener.
 t_own_listener(_Config) ->
     Options = minirest_options(#{}),
     %% Start from no dispatch, as on a fresh node.
     _ = persistent_term:erase(?SERVER_NAME),
     CowboyOptions = minirest:cowboy_options(?SERVER_NAME, Options),
     ?assertNotMatch(#{env := #{options := _}}, CowboyOptions),
-    {ok, _} = cowboy:start_clear(?SERVER_NAME, #{socket_opts => [{port, ?PORT}]}, CowboyOptions),
     ok = minirest:update_dispatch(?SERVER_NAME, Options),
+    {ok, _} = cowboy:start_clear(?SERVER_NAME, #{socket_opts => [{port, ?PORT}]}, CowboyOptions),
     ?assertMatch(
         {ok, {{_Version, 200, _Status}, _Headers, "alldataatonce"}},
         httpc:request(address() ++ "/binary_body")

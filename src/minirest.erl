@@ -41,7 +41,9 @@ start(Name, RanchOptions, Options) ->
 %% options, for a caller that runs the listener itself, for example with
 %% `cowboy:start_clear/3' or on another acceptor library. minirest does not
 %% start a listener. The caller keeps `Options', calls update_dispatch/2 to
-%% install the REST routes, and stops the listener itself.
+%% install the REST routes, and stops the listener itself. A dispatch that a
+%% listener of the same name installed before is kept, so call
+%% update_dispatch/2 before the listener starts.
 -spec cowboy_options(atom(), map()) -> cowboy:opts().
 cowboy_options(Name, Options) ->
     init_dispatch(Name, Options),
