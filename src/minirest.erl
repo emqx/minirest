@@ -38,9 +38,11 @@ start(Name, RanchOptions, Options) ->
     }).
 
 %% @doc Initialize the dispatch of `Name' and return the cowboy protocol
-%% options, for a caller that runs the listener itself. Such a caller
-%% keeps `Options' and calls update_dispatch/2 instead of
-%% update_dispatch/1.
+%% options, for a caller that runs the listener itself, for example with
+%% `cowboy:start_clear/3' or on another acceptor library. minirest does not
+%% start a listener. The caller keeps `Options', calls update_dispatch/2 to
+%% install the REST routes, and stops the listener itself.
+-spec cowboy_options(atom(), map()) -> cowboy:opts().
 cowboy_options(Name, Options) ->
     init_dispatch(Name, Options),
     ProtoOpts = maps:get(protocol_options, Options, #{}),
@@ -55,6 +57,9 @@ init_dispatch(Name, Options) ->
             ok
     end.
 
+%% @doc Regenerate the dispatch of a listener that start/2 or start/3
+%% started. The listener options are read back from ranch.
+-spec update_dispatch(atom()) -> ok.
 update_dispatch(Name) ->
     [Name, _Transport, _SocketOpts, _Protocol, StartArgs] =
         ranch_server:get_listener_start_args(Name),
@@ -64,6 +69,10 @@ update_dispatch(Name) ->
     ranch:set_protocol_options(Name, Protocol#{env => maps:remove(options, Env)}),
     ok.
 
+%% @doc Regenerate the dispatch of `Name' from `Options', the options that
+%% the caller gave to cowboy_options/2. The listener does not need to be a
+%% ranch listener.
+-spec update_dispatch(atom(), map()) -> ok.
 update_dispatch(Name, Options) ->
     #{
         dispatch := NewDispatch,

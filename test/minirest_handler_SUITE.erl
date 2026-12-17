@@ -51,7 +51,8 @@ all() ->
         t_crash_response_format,
         t_crash_bad_header_in_authorize,
         t_crash_in_authorize,
-        t_crash_in_filter
+        t_crash_in_filter,
+        t_own_listener
     ].
 
 init_per_suite(Config) ->
@@ -83,6 +84,8 @@ init_per_testcase(t_crash_in_authorize, Config) ->
     ok = start_minirest(#{authorization => {?HANDLER_MODULE, authorize_crash}}),
     ok = add_log_capture(),
     Config;
+init_per_testcase(t_own_listener, Config) ->
+    Config;
 init_per_testcase(Case, Config) ->
     ok = start_minirest(),
     case atom_to_list(Case) of
@@ -98,6 +101,26 @@ end_per_testcase(_Case, _Config) ->
 %%--------------------------------------------------------------------
 %% Test cases
 %%--------------------------------------------------------------------
+
+%% A caller that runs the listener itself gets the cowboy options from
+%% cowboy_options/2, and installs the REST routes with update_dispatch/2.
+t_own_listener(_Config) ->
+    Options = minirest_options(#{}),
+    %% Start from no dispatch, as on a fresh node.
+    _ = persistent_term:erase(?SERVER_NAME),
+    CowboyOptions = minirest:cowboy_options(?SERVER_NAME, Options),
+    ?assertNotMatch(#{env := #{options := _}}, CowboyOptions),
+    {ok, _} = cowboy:start_clear(?SERVER_NAME, #{socket_opts => [{port, ?PORT}]}, CowboyOptions),
+    ok = minirest:update_dispatch(?SERVER_NAME, Options),
+    ?assertMatch(
+        {ok, {{_Version, 200, _Status}, _Headers, "alldataatonce"}},
+        httpc:request(address() ++ "/binary_body")
+    ),
+    %% The info API module is routed too.
+    ?assertMatch(
+        {ok, {{_Version, 200, _Status}, _Headers, _Body}},
+        httpc:request(address() ++ "/info/error/codes")
+    ).
 
 t_lazy_body(_Config) ->
     ?assertMatch(
@@ -523,12 +546,16 @@ start_minirest() ->
     start_minirest(#{}).
 
 start_minirest(MinirestOptions0) ->
+    minirest:start(?SERVER_NAME, minirest_options(MinirestOptions0)),
+    minirest:update_dispatch(?SERVER_NAME).
+
+minirest_options(MinirestOptions0) ->
     RanchOptions = #{
         max_connections => 512,
         num_acceptors => 4,
         socket_opts => [{send_timeout, 5000}, {port, ?PORT}, {backlog, 512}]
     },
-    MinirestOptions = maps:merge(
+    maps:merge(
         #{
             base_path => "",
             modules => [?HANDLER_MODULE, minirest_info_api],
@@ -539,9 +566,7 @@ start_minirest(MinirestOptions0) ->
             middlewares => [cowboy_router, cowboy_handler]
         },
         MinirestOptions0
-    ),
-    minirest:start(?SERVER_NAME, MinirestOptions),
-    minirest:update_dispatch(?SERVER_NAME).
+    ).
 
 stop_minirest() ->
     minirest:stop(?SERVER_NAME).
